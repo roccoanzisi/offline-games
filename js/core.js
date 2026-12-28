@@ -23,15 +23,31 @@ const sound = {
   load() {
     try {
       const reader = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
-      for (const k in CLIPS) reader.decodeAudioData(Uint8Array.from(atob(CLIPS[k]), c => c.charCodeAt(0)).buffer, b => { this.clips[k] = b; }, e => console.info("Sin sonido:", k, e?.message));
+      for (const k in CLIPS) reader.decodeAudioData(Uint8Array.from(atob(CLIPS[k]), c => c.charCodeAt(0)).buffer, b => { this.clips[k] = b; }, e => console.info("Sin sonido:", k, e?.message))?.catch(() => { /* ya avisó la línea anterior */ });
     } catch (e) { console.info("Sin sonido:", e.message); }
   },
+  // El modo silencio del iPhone y el iPad calla el audio web, salvo que la página se declare reproductor.
+  loud() {
+    if (navigator.audioSession) { navigator.audioSession.type = "playback"; return; }
+    if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return;
+    // iOS anterior a audioSession: una etiqueta de audio muda en bucle logra lo mismo.
+    if (!this.hush) {
+      const rate = 8000, n = rate / 2, w = new DataView(new ArrayBuffer(44 + n)), text = (at, s) => [...s].forEach((c, i) => w.setUint8(at + i, c.charCodeAt(0)));
+      text(0, "RIFF"); w.setUint32(4, 36 + n, true); text(8, "WAVEfmt "); w.setUint32(16, 16, true); w.setUint16(20, 1, true); w.setUint16(22, 1, true); w.setUint32(24, rate, true); w.setUint32(28, rate, true); w.setUint16(32, 1, true); w.setUint16(34, 8, true); text(36, "data"); w.setUint32(40, n, true);
+      for (let i = 0; i < n; i++) w.setUint8(44 + i, 128);
+      this.hush = new Audio(URL.createObjectURL(new Blob([w.buffer], { type: "audio/wav" }))); this.hush.loop = true; this.hush.disableRemotePlayback = true;
+    }
+    if (this.hush.paused) this.hush.play().catch(() => { /* aún no hubo un toque válido: se reintenta en el próximo */ });
+  },
+  // Al salir de la app se suelta el audio del sistema.
+  rest() { this.hush?.pause(); if (this.ctx?.state === "running") this.ctx.suspend(); },
   wake() {
+    this.loud();
     if (!this.ctx) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       this.out = this.ctx.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.connect(this.ctx.destination);
     }
-    if (this.ctx.state !== "running") this.ctx.resume();
+    if (this.ctx.state !== "running") this.ctx.resume()?.catch(() => { /* se reintenta en el próximo toque */ });
   },
   play(names, { v = .6, rate = 1, at = 0, drift = .04 } = {}) {
     if (this.muted) return; const list = names.split(" "), clip = this.clips[list[Math.floor(Math.random() * list.length)]]; if (!clip) return;
