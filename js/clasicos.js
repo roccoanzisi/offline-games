@@ -1,0 +1,46 @@
+"use strict";
+const WORDS = "abeja abrir actor aguja ajeno algas amigo ancla andar antes anual apodo arbol arena arroz asado audaz avion avena bahia baile balde banco barco barro bella besos bicho boina bolso bomba borde botas brazo breve brisa broma bruja bueno burro caballo cable cacao calle calma calor campo canal canoa canto carne carta casco cazar cebra cerca cerdo cerro chico cielo cinco circo clase clavo clima cobre cocer coche codos color comer corte costa crema crudo cuero cueva dados danza dardo debil decir dedos dieta disco doble dolor ducha dueño dulce duros enano enero error etapa exito extra falda fango farol feria ficha fiera final flaco flore fondo forma freno fresa fruta fuego fuera gafas gallo ganar ganso garza gente globo golpe gorra gorro grano grasa grifo gripe grito grupo guapo guiso gusto habil hacha hielo hogar hojas hongo horno hotel hueso huevo ideas igual jabon jamon jaula jarra joven joyas juego jugar jugos labio lapiz largo latir leche leers lento letra libro limon linea lista llama llave lleno lluvia lobos lucha lugar lunar lunes madre magia mango manta marca marzo mayor medio melon menta metro miedo mitad mojar monte morir motor mujer mundo museo naipe nariz nieto nieve niños noche norte novia nubes nuevo ocaso oeste oreja oruga otoño oveja padre pagar palma panal papel pared parte pasto patio pausa pecho pedir peine perla perro pesca piano pieza pinta pisar pista pizza plata playa plaza plomo pluma pobre poema pollo polvo poner potro prado prima primo pulpo punto queso radio raton razon reina reloj resto rezar risas ritmo robot rocas rogar rubio rueda ruido rural sabio sabor salir salsa salto salud sauce selva señal serio siete siglo silla sobre sonar sopas sucio suela suelo sueño surco susto tabla tango tarde tarta techo tecla tejer tenis tenue texto tigre tinta torre torta traje trama trapo tren trigo trozo truco turno unico untar usado vacas valle vapor vasos vejez velas verde viaje vibra video viejo vigas villa vivir volar yegua yerba yogur zorro zurdo".split(" ").filter(w => w.length === 5 && !["flore", "leers", "vibra"].includes(w));
+const judge = (guess, word) => { const out = Array(5).fill(0), left = [...word]; [...guess].forEach((c, i) => { if (c === word[i]) { out[i] = 2; left[i] = ""; } }); [...guess].forEach((c, i) => { if (!out[i] && left.includes(c)) { out[i] = 1; left[left.indexOf(c)] = ""; } }); return out; };
+GAMES.push({
+  id: "palabra", name: "Adiviná la palabra", goal: 3, levels: true,
+  help: "Encontrá la palabra de cinco letras, sin tildes. Verde: bien ubicada. Amarillo: va en otro lugar.",
+  start(host, api) {
+    const word = WORDS[rnd(WORDS.length)], box = el("div", "word", host), g = board(box, 5, 6, "letters"), cells = Array.from({ length: 30 }, () => el("span", "", g)), keys = el("div", "keys", box), best = {}, timers = []; let row = 0, cur = "", busy = false;
+    const type = k => {
+      if (busy) return; if (k === "Borrar") cur = cur.slice(0, -1); else if (k === "Enviar") return send(); else if (cur.length < 5) { cur += k; pop(cells[row * 5 + cur.length - 1], .8); sound.play("key", { v: .5 }); }
+      for (let i = 0; i < 5; i++) cells[row * 5 + i].textContent = cur[i] || "";
+    };
+    const send = () => {
+      if (cur.length < 5) { if (!calm.matches) for (let i = 0; i < 5; i++) cells[row * 5 + i].animate([0, -8, 8, -4, 0].map(d => ({ transform: `translateX(${d}px)` })), 260); return; }
+      busy = true; const res = judge(cur, word), line = row, said = cur;
+      res.forEach((v, i) => { const c = cells[line * 5 + i]; if (!calm.matches) c.animate([{ transform: "none" }, { transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 380, delay: i * 170 }); timers.push(setTimeout(() => { c.className = "m" + v; c.setAttribute("aria-label", `${said[i]}, ${["no está", "en otro lugar", "bien ubicada"][v]}`); sound.note([60, 72, 79][v], .5); }, i * 170 + 190)); best[said[i]] = Math.max(best[said[i]] ?? 0, v); });
+      timers.push(setTimeout(() => { for (const b of keys.querySelectorAll("button")) if (b.textContent in best) b.className = "m" + best[b.textContent]; if (said === word) return api.win(row ? `Era ${word}. La sacaste en ${row + 1} intentos.` : `Era ${word}. ¡A la primera!`); row++; cur = ""; if (row === 6) return api.lose(`La palabra era ${word}.`); busy = false; }, 1120));
+    };
+    for (const r of ["qwertyuiop", "asdfghjklñ", "zxcvbnm"]) { const d = el("div", "", keys); if (r[0] === "z") el("button", "act", d, "Enviar").onclick = () => type("Enviar"); for (const k of r) el("button", "", d, k).onclick = () => type(k); if (r[0] === "z") el("button", "act", d, "Borrar").onclick = () => type("Borrar"); }
+    const kd = e => { if (e.ctrlKey || e.metaKey || e.altKey || $("end").open) return; const k = e.key.toLowerCase(); if (/^[a-zñ]$/.test(k)) type(k); else if (k === "backspace") type("Borrar"); else if (k === "enter" && !e.target.closest?.("#tools,.bar,.act")) { e.preventDefault(); type("Enviar"); } }; addEventListener("keydown", kd);
+    return () => { removeEventListener("keydown", kd); timers.forEach(clearTimeout); };
+  },
+});
+
+const SUDOKU = (() => {
+  const box = i => Math.floor(i / 27) * 3 + Math.floor(i % 9 / 3), peers = Array.from({ length: 81 }, (_, i) => [...Array(81).keys()].filter(j => j !== i && (i % 9 === j % 9 || Math.floor(i / 9) === Math.floor(j / 9) || box(i) === box(j))));
+  const free = (b, i) => { let m = 0; for (const j of peers[i]) m |= 1 << b[j]; return [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(v => !(m >> v & 1)); };
+  const count = (b, limit, mix) => { let at = -1, opts; for (let i = 0; i < 81; i++) if (!b[i]) { const f = free(b, i); if (!opts || f.length < opts.length) { at = i; opts = f; if (f.length < 2) break; } } if (at < 0) return 1; let n = 0; for (const v of mix ? shuffle(opts) : opts) { b[at] = v; n += count(b, limit - n, mix); if (mix && n) return n; if (n >= limit) break; } b[at] = 0; return n; };
+  const make = clues => { const sol = Array(81).fill(0); count(sol, 1, true); const b = [...sol]; let left = 81; for (const i of shuffle([...Array(81).keys()])) { if (left <= clues) break; const v = b[i]; b[i] = 0; if (count([...b], 2) > 1) b[i] = v; else left--; } return { b, sol }; };
+  return { make, peers, count };
+})();
+GAMES.push({
+  id: "sudoku", name: "Sudoku", goal: 1, levels: true, fixed: true,
+  help: "Del 1 al 9 sin repetir en fila, columna ni cuadro.",
+  start(host, api) {
+    const { b, sol } = SUDOKU.make(api.by([[46, 42], [37, 34], [31, 29], [27, 25]])), given = b.map(Boolean), notes = b.map(() => new Set()), box = el("div", "word", host), g = board(box, 9, 9, "sudoku"), pad = el("div", "pad", box), past = []; let sel = b.indexOf(0), pen = false, done = false;
+    const cells = b.map((_, i) => { const c = el("button", (i % 9 % 3 === 2 && i % 9 < 8 ? "r " : "") + (Math.floor(i / 9) % 3 === 2 && i < 72 ? "d" : ""), g); c.dataset.k = c.className; c.onclick = () => { sel = i; draw(); }; return c; });
+    const save = () => past.push([[...b], notes.map(n => new Set(n))]);
+    const put = v => { if (done || given[sel]) return; save(); if (pen && v) { b[sel] = 0; notes[sel].has(v) ? notes[sel].delete(v) : notes[sel].add(v); } else { b[sel] = b[sel] === v ? 0 : v; notes[sel].clear(); if (b[sel]) { for (const j of SUDOKU.peers[sel]) notes[j].delete(v); pop(cells[sel], .8); } } sound.play("mark", { v: .5 }); draw(); if (b.every((x, i) => x === sol[i])) { done = true; if (!calm.matches) cells.forEach((c, i) => pop(c, .6, (i % 9 + Math.floor(i / 9)) * 35)); api.win("Completaste el tablero.", 900); } };
+    const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(v => { const k = el("button", "", pad, v); k.onclick = () => put(v); return k; });
+    api.tool("Borrar", () => put(0)); const nt = api.tool("Notas: no", () => { pen = !pen; nt.textContent = "Notas: " + (pen ? "sí" : "no"); nt.setAttribute("aria-pressed", pen); }); api.tool("Deshacer", () => { const p = past.pop(); if (p) { b.splice(0, 81, ...p[0]); p[1].forEach((n, i) => { notes[i] = n; }); draw(); } });
+    const draw = () => { const near = new Set(SUDOKU.peers[sel]); cells.forEach((c, i) => { const bad = b[i] && SUDOKU.peers[i].some(j => b[j] === b[i]); c.className = [c.dataset.k, given[i] ? "given" : "", i === sel ? "sel" : b[i] && b[i] === b[sel] ? "same" : near.has(i) ? "near" : "", bad ? "bad" : ""].join(" "); c.innerHTML = b[i] || !notes[i].size ? b[i] || "" : `<small>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(v => `<i>${notes[i].has(v) ? v : ""}</i>`).join("")}</small>`; c.setAttribute("aria-label", `Fila ${Math.floor(i / 9) + 1}, columna ${i % 9 + 1}: ${b[i] || "vacía"}`); }); nums.forEach((k, i) => { k.disabled = b.filter(v => v === i + 1).length > 8; }); api.status(`Faltan ${b.filter(v => !v).length}`); };
+    const kd = e => { const m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -9, ArrowDown: 9 }[e.key]; if ($("end").open) return; if (m) { const t = sel + m; if (t >= 0 && t < 81 && (Math.abs(m) > 1 || Math.floor(t / 9) === Math.floor(sel / 9))) { sel = t; draw(); cells[sel].focus(); } e.preventDefault(); } else if (/^[1-9]$/.test(e.key)) put(+e.key); else if (e.key === "Backspace" || e.key === "Delete") put(0); }; addEventListener("keydown", kd);
+    draw(); return () => removeEventListener("keydown", kd);
+  },
+});

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Offline Games</title>
+<meta name="claude:search" content="Veinte minijuegos en español para jugar sin conexión: coronas, sudoku, buscaminas, adivinar la palabra, cuatro en línea, binario, rectángulos, tuberías, ordenar colores, luces, memoria, juntar ovillos, 2048, bloques, snake, torre, barrilete, pelotas y goteras. Dibujo plano de contorno grueso y colores fuertes, con un color y un fondo propio por juego.">
+<meta name="description" content="Veintiún juegos cortos que andan sin conexión.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header class="top">
+    <h1>Offline Games</h1>
+    <p id="progress"></p>
+    <button id="mute" class="plain" aria-pressed="false">Sonido: sí</button>
+  </header>
+  <div id="games"></div>
+</main>
+<main id="play" hidden>
+  <header class="bar">
+    <button id="back" class="plain">Volver</button>
+    <h2 id="title"></h2>
+    <output id="status"></output>
+  </header>
+  <div id="lives" hidden></div>
+  <p id="help"></p>
+  <div id="stage"></div>
+  <footer id="tools"></footer>
+</main>
+<dialog id="end"><svg class="medal" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10l12 26 28 3-21 19 6 28-25-14-25 14 6-28-21-19 28-3z"/></svg><h2 id="endTitle"></h2><p id="endText"></p><div class="row"><button id="endNext" class="main"></button><button id="endBack" class="plain">Ver los juegos</button></div></dialog>
+<script src="js/sonidos.js"></script>
+<script src="js/core.js"></script>
+<script src="js/reinos.js"></script>
+<script src="js/logica.js"></script>
+<script src="js/puzzles.js"></script>
+<script src="js/arcade.js"></script>
+<script src="js/accion.js"></script>
+<script src="js/merge.js"></script>
+<script src="js/clasicos.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
