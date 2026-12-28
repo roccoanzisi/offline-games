@@ -19,7 +19,7 @@ const store = {
 
 // Sonidos grabados (js/sonidos.js). play() elige una variante y le cambia apenas el tono para que no se repita igual.
 const sound = {
-  ctx: null, out: null, muted: store.get("muted", false), clips: {},
+  ctx: null, out: null, muted: store.get("muted", false), volume: store.get("volume", 1), clips: {},
   load() {
     try {
       const reader = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
@@ -28,13 +28,14 @@ const sound = {
   },
   // El modo silencio del iPhone y el iPad calla el audio web, salvo que la página se declare reproductor (iOS 16.4 o posterior).
   loud() { if (navigator.audioSession) navigator.audioSession.type = "playback"; },
+  setVolume(v) { this.volume = v; if (this.gain) this.gain.gain.value = v; },
   // Al salir de la app se suelta el audio del sistema.
   rest() { if (this.ctx?.state === "running") this.ctx.suspend(); },
   wake() {
     this.loud();
     if (!this.ctx) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      this.out = this.ctx.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.connect(this.ctx.destination);
+      this.out = this.ctx.createDynamicsCompressor(); this.out.threshold.value = -14; this.gain = this.ctx.createGain(); this.gain.gain.value = this.volume; this.out.connect(this.gain).connect(this.ctx.destination);
     }
     if (this.ctx.state !== "running") this.ctx.resume()?.catch(() => { /* se reintenta en el próximo toque */ });
   },

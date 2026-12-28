@@ -82,7 +82,7 @@ GAMES.unshift({
     g.oncontextmenu = e => e.preventDefault();
     g.onpointerdown = e => {
       swiped = false; clearTimeout(hold); drag = cells.indexOf(e.target.closest("button")); erase = at[drag] === MARK; const i = drag;
-      if (i >= 0 && !done && !locked(i)) hold = setTimeout(() => { if (drag !== i || swiped) return; swiped = true; drag = null; navigator.vibrate?.(15); crown(i); }, 480);
+      if (i >= 0 && !done && !locked(i)) hold = setTimeout(() => { if (drag !== i || swiped) return; swiped = true; drag = null; store.get("buzz", true) && navigator.vibrate?.(15); crown(i); }, 480);
     };
     // Arrastrar marca varias; si se empieza sobre una X, las borra.
     g.onpointermove = e => {

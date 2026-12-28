@@ -101,10 +101,8 @@ function play(g, level = store.get("best:" + g.id, 0) + 1, d = 0) {
 const back = () => go(inLevel && (current.fixed || current.modes) ? () => pick(current) : home);
 $("back").onclick = $("endBack").onclick = back;
 $("end").addEventListener("cancel", e => { e.preventDefault(); back(); });
-const mute = () => { $("mute").textContent = "Sonido: " + (sound.muted ? "no" : "sí"); $("mute").setAttribute("aria-pressed", sound.muted); };
-$("mute").onclick = () => { sound.muted = !sound.muted; if (sound.muted) sound.rest(); store.set("muted", sound.muted); mute(); sound.tap(); };
 // iOS sólo habilita el audio al levantar el dedo; se escuchan todos los gestos porque puede volver a cortarlo.
 for (const type of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(type, () => { if (sound.muted) return; try { sound.wake(); } catch (e) { sound.muted = true; console.info("Sin sonido:", e.message); } }, { capture: true, passive: true });
 document.addEventListener("visibilitychange", () => { if (document.hidden) sound.rest(); });
-mute(); drawHome();
+drawHome();
 if ("serviceWorker" in navigator && document.querySelector('link[rel="manifest"]')) navigator.serviceWorker.register("sw.js").catch(() => {});
