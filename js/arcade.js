@@ -96,15 +96,17 @@ GAMES.push({
     return canvasGame(host, {
       move: v => { tx = v; },
       frame(dt, g, dir) {
-        time += dt; if (dir) tx = x + dir * 60; tx = Math.max(30, Math.min(330, tx)); const px = x; x += Math.max(-640 * dt, Math.min(640 * dt, (tx - x) * Math.min(1, dt * 22)));
-        const vx = dt ? (x - px) / dt : 0; tilt = ease(tilt, vx / 640 * .16, 12, dt); sv += (-slosh * 90 - sv * 3.2 - vx * .02 * 9) * dt; slosh = Math.max(-1, Math.min(1, slosh + sv * dt)); level = ease(level, load / CAP, 9, dt); flood = ease(flood, (3 - lives) * 7, 4, dt);
+        time += dt; if (dir) tx = x + dir * 950 * dt; tx = Math.max(30, Math.min(330, tx)); const px = x;
+        // El balde va pegado al dedo; con teclas se mueve a velocidad pareja.
+        x += dir ? tx - x : (tx - x) * (1 - Math.exp(-dt * 60));
+        const vx = dt ? Math.max(-640, Math.min(640, (x - px) / dt)) : 0; tilt = ease(tilt, vx / 640 * .16, 12, dt); sv += (-slosh * 90 - sv * 3.2 - vx * .02 * 9) * dt; slosh = Math.max(-1, Math.min(1, slosh + sv * dt)); level = ease(level, load / CAP, 9, dt); flood = ease(flood, (3 - lives) * 7, 4, dt);
 // Cada gota sale a una distancia alcanzable desde la anterior, por más rápido que vaya.
-        if ((wait -= dt) <= 0 && !dead) { const gap = Math.max(.3, 1.15 - time * .011); wait = gap * (.88 + Math.random() * .24); const reach = 640 * gap * .62; lastX = Math.max(24, Math.min(269, lastX + (Math.random() * 2 - 1) * reach)); drops.push({ x: lastX, y: 48, v: 0, hang: .6 }); }
+        if ((wait -= dt) <= 0 && !dead) { const gap = Math.max(.4, 1.2 - time * .008); wait = gap * (.88 + Math.random() * .24); const reach = 420 * gap; lastX = Math.max(24, Math.min(269, lastX + (Math.random() * 2 - 1) * reach)); drops.push({ x: lastX, y: 48, v: 0, hang: .6 }); }
         if (time > (stage + 1) * 20 && !dead) { stage++; faster = 1.6; sound.note(79, .45); sound.note(81, .45, .08); sound.note(86, .5, .16); }
         if (x > 300 && load) { score += load; fx.burst(330, 500, load * 3, "#3d9be9", 190); sound.play("drain", { v: .6 }); sound.step(load, .4, .15); load = 0; show(); }
         for (let i = drops.length; i--;) {
-          const d = drops[i]; if ((d.hang -= dt) > 0) continue; const old = d.y; d.v = Math.min(d.v + (560 + time * 9) * dt, 230 + time * 4.5, 760); d.y += d.v * dt;
-          if (old <= 456 && d.y >= 440 && Math.abs(d.x - x) < 32) { drops.splice(i, 1); if (load === CAP) { fx.burst(d.x, 446, 10, "#7cc0f5", 200, 3); sound.play("splash", { v: .4 }); continue; } load++; sv += .25 * 9; fx.burst(d.x, 450, 6, "#7cc0f5", 110, 2.5); sound.play("drip", { v: .6, rate: .85 + load * .06, drift: .01 }); }
+          const d = drops[i]; if ((d.hang -= dt) > 0) continue; const old = d.y; d.v = Math.min(d.v + (560 + time * 9) * dt, 230 + time * 3.5, 700); d.y += d.v * dt;
+          if (old <= 456 && d.y >= 440 && Math.abs(d.x - x) < 36) { drops.splice(i, 1); if (load === CAP) { fx.burst(d.x, 446, 10, "#7cc0f5", 200, 3); sound.play("splash", { v: .4 }); continue; } load++; sv += .25 * 9; fx.burst(d.x, 450, 6, "#7cc0f5", 110, 2.5); sound.play("drip", { v: .6, rate: .85 + load * .06, drift: .01 }); }
           else if (d.y > 503) { drops.splice(i, 1); lives = Math.max(0, lives - 1); fx.burst(d.x, 502, 14, "#3d9be9", 170); sound.play("splash", { v: .7, rate: .8 }); show(); if (!lives && !dead) { dead = true; api.over(score, "Se inundó el piso. Sólo cuenta el agua que vaciaste."); } }
         }
         g.fillStyle = "#ffd98a"; g.fillRect(0, 0, 360, 540); g.fillStyle = "#ffe4a8"; for (let r = 0; r < 13; r++) for (let c = r % 2; c < 10; c += 2) g.fillRect(c * 38, 40 + r * 38, 36, 36);
