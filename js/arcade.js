@@ -6,41 +6,68 @@ const ease = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
 
 GAMES.push({
   id: "mudanza", name: "Torre", goal: 12,
-  help: "Tocá para soltar cada cajón justo encima del anterior.",
+  help: "Tocá para soltar cada cajón justo encima. Lo que sobresale se cae.",
   start(host, api) {
-    const H = 34, colors = ["#ef9f86", "#f3cf73", "#8fd0b8", "#9db4ee", "#d3a6e2"], pile = [{ x: 90, w: 180 }], bits = [], fx = particles();
-    let cur, cam = 0, t = 0, dead = false, hit = 1, shake = 0, beat = 1;
-    const spawn = () => { const n = pile.length; cur = { w: pile.at(-1).w, x: 0, v: 130 + Math.min(n * 7, 190), from: n % 2 }; t = 0; };
-    const chunk = (x, w, y, c, dir) => bits.push({ x, w, y, c, v: 40, vx: dir * 70, a: 0, va: dir * (1.5 + Math.random() * 2) });
+    // Mundo en 3D: a baja hacia la derecha, b hacia la izquierda y z sube. Cada bloque guarda centro y medida en a y b.
+    const H = 30, SIZE = 150, FAR = 175, CAP = 6, NAMES = ["a", "b"];
+    const colors = [["#ffab95", "#f47a60", "#cf5744"], ["#ffe07a", "#fbbd35", "#d9922b"], ["#8fe3bd", "#4fc096", "#349a78"], ["#a6c1ff", "#7192f2", "#4f6dcb"], ["#e5b5f5", "#c081de", "#985cb8"]], grass = ["#a5de77", "#a86f45", "#875434"];
+    const pile = [{ a: 0, b: 0, wa: SIZE, wb: SIZE }], bits = [], waves = [], fx = particles();
+    let cur, axis = "a", cam = 0, t = 0, time = 0, dead = false, hit = 1, shake = 0, beat = 1, streak = 0, high = 0;
+    const px = (a, b) => 180 + (a - b) * .866, py = (a, b, z) => 408 + (a + b) * .5 - z + cam;
+    const spawn = () => { const n = pile.length, p = pile.at(-1); axis = NAMES[n % 2]; cur = { ...p, v: 165 + Math.min(n * 5, 175) }; cur[axis] = p[axis] - FAR; t = 0; };
+    const chunk = (o, n, dir) => bits.push({ ...o, z: n * H + H / 2, c: colors[n % 5], axis, dir, v: 50, r: 0, vr: 2 + Math.random() * 1.5 });
+    const dust = (o, z, n, c, speed) => { for (const [i, j] of [[-1, 1], [1, 1], [1, -1]]) fx.burst(px(o.a + i * o.wa / 2, o.b + j * o.wb / 2), py(o.a + i * o.wa / 2, o.b + j * o.wb / 2, z), n, c, speed); };
     const drop = () => {
-      if (dead) return; const p = pile.at(-1), l = Math.max(cur.x, p.x), r = Math.min(cur.x + cur.w, p.x + p.w), n = pile.length, y = n * H, dir = cur.x < p.x ? -1 : 1;
-      if (r - l < 3) { dead = true; chunk(cur.x, cur.w, y, n, dir); return api.over(n - 1, "Se cayó el cajón."); }
-      const top = 480 - y + cam + H;
-      if (Math.abs(cur.x - p.x) < 5) { pile.push({ x: p.x, w: Math.min(p.w + 6, 180) }); sound.play("block", { v: .5 }); sound.note(84, .45, .03); sound.note(88, .4, .1); beat = 1.5; fx.burst(p.x, top, 8, "#ffd166", 170); fx.burst(p.x + p.w, top, 8, "#ffd166", 170); }
-      else { chunk(dir < 0 ? cur.x : r, cur.w - (r - l), y, n, dir); pile.push({ x: l, w: r - l }); sound.play("block wood1", { v: .65 }); beat = 1.2; fx.burst(l, top, 5, "#d8c6a4", 80); fx.burst(r, top, 5, "#d8c6a4", 80); }
-      hit = 0; shake = 4; fx.ring(l + (r - l) / 2, top - H / 2, (r - l) / 2, "#fff"); api.status(`${pile.length - 1}`); spawn();
+      if (dead) return; const p = pile.at(-1), n = pile.length, w = "w" + axis, off = cur[axis] - p[axis], dir = off < 0 ? -1 : 1, keep = p[w] - Math.abs(off);
+      if (keep < 3) { dead = true; chunk(cur, n, dir); return api.over(n - 1, "Se cayó el cajón."); }
+      const next = { ...p };
+      if (Math.abs(off) < CAP) {
+        streak++; next[w] = Math.min(p[w] + 6, SIZE); sound.play("block", { v: .5 }); sound.note(82 + Math.min(streak, 6) * 2, .45, .03); sound.note(86 + Math.min(streak, 6) * 2, .4, .1); beat = 1.5; waves.push({ ...next, z: n * H, t: 0 }); dust(next, n * H, 5, "#ffd166", 170);
+      } else {
+        streak = 0; const cut = { ...p }; cut[w] = Math.abs(off); cut[axis] = p[axis] + dir * (p[w] / 2 + Math.abs(off) / 2); chunk(cut, n, dir);
+        next[w] = keep; next[axis] = p[axis] + off / 2; sound.play("block wood1", { v: .65 }); beat = 1.2; dust(next, n * H, 3, "#fff1cf", 80);
+      }
+      pile.push(next); hit = 0; shake = calm.matches ? 0 : 4; api.status(`${pile.length - 1}`); spawn();
     };
+    // Dibuja una caja, girada r alrededor de su eje de caída. Sólo pinta las caras que miran a la cámara.
+    const box = (g, o, z, h, c, r = 0) => {
+      const cos = Math.cos(r), sin = Math.sin(r), pt = (i, j, k) => {
+        let a = i * o.wa / 2, b = j * o.wb / 2, y = k * h / 2; if (r) { if (o.axis === "a") [a, y] = [a * cos + y * sin, y * cos - a * sin]; else [b, y] = [b * cos + y * sin, y * cos - b * sin]; }
+        return [px(o.a + a, o.b + b), py(o.a + a, o.b + b, z + y)];
+      };
+      const face = (q, fill, lid) => {
+        const area = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]); if (area <= .5) return;
+        g.beginPath(); q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); inked(g, fill, 3);
+        const mix = (m, n, s) => [q[m][0] + (q[n][0] - q[m][0]) * s, q[m][1] + (q[n][1] - q[m][1]) * s], long = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]);
+        if (lid) { if (Math.min(o.wa, o.wb) > 26) { const m = [0, 1].map(i => (q[0][i] + q[2][i]) / 2), s = 1 - 16 / Math.min(o.wa, o.wb); g.beginPath(); q.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](m[0] + (x - m[0]) * s, m[1] + (y - m[1]) * s)); g.closePath(); g.strokeStyle = "#ffffff8c"; g.lineWidth = 3; g.stroke(); } }
+        else if (long > 34) { g.strokeStyle = "#4a241059"; g.lineWidth = 2; g.beginPath(); for (const s of [9 / long, 1 - 9 / long]) { g.moveTo(...mix(0, 1, s)); g.lineTo(...mix(3, 2, s)); } g.stroke(); }
+      };
+      const A = pt(-1, -1, 1), B = pt(1, -1, 1), C = pt(1, 1, 1), D = pt(-1, 1, 1), E = pt(-1, -1, -1), F = pt(1, -1, -1), G = pt(1, 1, -1), I = pt(-1, 1, -1);
+      face([D, C, G, I], c[1]); face([C, B, F, G], c[2]); face([B, A, E, F], c[1]); face([A, D, I, E], c[2]); face([I, G, F, E], c[2]); face([A, B, C, D], c[0], true);
+    };
+    const blend = (x, y, k) => `rgb(${[0, 1, 2].map(i => Math.round(x[i] + (y[i] - x[i]) * k))})`;
+    const SKY = [[[108, 190, 247], [226, 244, 255]], [[168, 140, 240], [255, 204, 196]], [[52, 48, 120], [142, 110, 205]]];
     spawn(); api.status("0");
     return canvasGame(host, {
       press: drop,
       frame(dt, g) {
-        t += dt; hit = Math.min(1, hit + dt * 5); shake = ease(shake, 0, 14, dt); beat = ease(beat, 1, 9, dt);
-        const span = 360 - cur.w, u = (t * cur.v / span + cur.from) % 2, k = u < 1 ? u : 2 - u; cur.x = span * (k * .6 + (.5 - Math.cos(k * Math.PI) / 2) * .4);
-        cam = ease(cam, Math.max(0, pile.length - 7) * H, 6, dt);
-        const sky = g.createLinearGradient(0, 0, 0, 540); sky.addColorStop(0, "#7cc4f7"); sky.addColorStop(1, "#e2f4ff"); g.fillStyle = sky; g.fillRect(0, 0, 360, 540);
-        puffs(g, t * 14, 40 + cam * .2 % 90);
-        g.fillStyle = "#9ad48f"; g.beginPath(); g.ellipse(80, 540 + cam * .5, 190, 70, 0, 0, 7); g.ellipse(310, 545 + cam * .5, 170, 95, 0, 0, 7); g.fill();
-        big(g, pile.length - 1, 1 + (beat - 1) * .4);
-        g.save(); g.translate(0, shake * Math.sin(t * 70));
-        const crate = (w, h, c) => {
-          g.fillStyle = colors[c % 5]; g.fillRect(0, 0, w, h); g.strokeStyle = "#4a2410"; g.lineWidth = 3; g.lineJoin = "round"; g.strokeRect(1.5, 1.5, Math.max(1, w - 3), h - 2); if (w > 34) { g.lineWidth = 2; g.beginPath(); g.moveTo(9, 2); g.lineTo(9, h); g.moveTo(w - 9, 2); g.lineTo(w - 9, h); g.stroke(); }
-        };
-        const at = (x, y, w, h, c) => { g.save(); g.translate(x, y); crate(w, h, c); g.restore(); };
-        g.fillStyle = "#6fbf73"; g.fillRect(0, 514 + cam, 360, 60);
-        pile.forEach((p, i) => { const Y = 480 - i * H + cam; if (Y > 560) return; const s = i === pile.length - 1 ? 1 - Math.sin(hit * Math.PI) * .16 : 1; at(p.x, Y + H * (1 - s), p.w, H * s - 1, i); });
-        if (!dead) { const Y = 480 - pile.length * H + cam; g.strokeStyle = "#55607f"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cur.x + cur.w / 2, -10); g.lineTo(cur.x + 6, Y); g.moveTo(cur.x + cur.w / 2, -10); g.lineTo(cur.x + cur.w - 6, Y); g.stroke(); at(cur.x, Y, cur.w, H - 1, pile.length); }
-        for (let i = bits.length; i--;) { const b = bits[i]; b.v += 1100 * dt; b.y -= b.v * dt; b.x += b.vx * dt; b.a += b.va * dt; if (b.y - cam < -200) { bits.splice(i, 1); continue; } g.save(); g.translate(b.x + b.w / 2, 480 - b.y + cam + H / 2); g.rotate(b.a); g.translate(-b.w / 2, -H / 2); crate(b.w, H - 1, b.c); g.restore(); }
-        fx.draw(g, dt); g.restore();
+        t += dt; time += dt; hit = Math.min(1, hit + dt * 5); shake = ease(shake, 0, 14, dt); beat = ease(beat, 1, 9, dt);
+        const u = t * cur.v / (FAR * 2) % 2, k = u < 1 ? u : 2 - u; cur[axis] = pile.at(-1)[axis] - FAR + FAR * 2 * (k * .6 + (.5 - Math.cos(k * Math.PI) / 2) * .4);
+        cam = ease(cam, Math.max(0, pile.length - 4) * H, 6, dt);
+        // El cielo cambia con la altura: día, atardecer y noche.
+        high = ease(high, Math.min(1.999, pile.length / 22), 2, dt); const s = Math.floor(high), f = high - s, sky = g.createLinearGradient(0, 0, 0, 540);
+        sky.addColorStop(0, blend(SKY[s][0], SKY[s + 1][0], f)); sky.addColorStop(1, blend(SKY[s][1], SKY[s + 1][1], f)); g.fillStyle = sky; g.fillRect(0, 0, 360, 540);
+        if (high > 1.2) { g.fillStyle = "#fff"; for (let i = 0; i < 26; i++) { g.globalAlpha = (high - 1.2) * (.7 + Math.sin(time * 2 + i) * .3); g.beginPath(); g.arc(i * 83 % 360, (i * 131 + cam * .15) % 540, 1.2 + i % 3 * .6, 0, 7); g.fill(); } g.globalAlpha = 1; }
+        puffs(g, time * 14, 40 + cam * .2 % 90); g.save(); g.translate(0, -88); big(g, pile.length - 1, 1 + (beat - 1) * .4); g.restore();
+        g.save(); g.translate(0, shake * Math.sin(time * 70));
+        for (let i = bits.length; i--;) { const b = bits[i]; b.v -= 1000 * dt; b.z += b.v * dt; b[b.axis] += b.dir * 75 * dt; b.r += b.dir * b.vr * dt; if (py(b.a, b.b, b.z) > 760) bits.splice(i, 1); }
+        // Lo que cae por atrás se pinta antes que la torre; lo que cae por delante, después.
+        const fall = d => bits.forEach(b => b.dir === d && box(g, b, b.z, H, b.c, b.r)); fall(-1);
+        if (py(0, 0, 0) < 700) box(g, { a: 0, b: 0, wa: 196, wb: 196 }, -15, 30, grass);
+        pile.forEach((p, i) => { if (py(p.a, p.b, i * H) > 680) return; const h = i === pile.length - 1 ? H * (1 - Math.sin(hit * Math.PI) * .16) : H; box(g, p, i * H + h / 2, h, colors[i % 5]); });
+        for (let i = waves.length; i--;) { const w = waves[i]; if ((w.t += dt * 2.2) >= 1) { waves.splice(i, 1); continue; } const e = w.t * 26; g.globalAlpha = 1 - w.t; g.strokeStyle = "#fff"; g.lineWidth = 7 * (1 - w.t) + 1; g.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([m, n], j) => { const a = w.a + m * (w.wa / 2 + e), b = w.b + n * (w.wb / 2 + e); g[j ? "lineTo" : "moveTo"](px(a, b), py(a, b, w.z)); }); g.closePath(); g.stroke(); g.globalAlpha = 1; }
+        if (!dead) box(g, cur, pile.length * H + H / 2, H, colors[pile.length % 5]);
+        fall(1); fx.draw(g, dt); g.restore();
       },
     });
   },
