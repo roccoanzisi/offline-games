@@ -21,7 +21,7 @@ function lives(n) {
   });
 }
 const STAR = '<svg class="star" viewBox="0 0 100 100" role="img" aria-label="Objetivo cumplido"><path d="M50 10l12 26 28 3-21 19 6 28-25-14-25 14 6-28-21-19 28-3z"/></svg>';
-const GROUPS = [["Para pensar", ["reinos", "terrenos", "luna", "sudoku", "palabra", "cuatro", "cucarachas", "canos", "frascos", "termica", "cartas", "timbres"]], ["Para juntar", ["ovillos", "dosmil", "mosaico"]], ["Para reaccionar", ["pelotazo", "barrilete", "tren", "gato", "mudanza", "goteras"]]];
+const ORDER = ["reinos", "terrenos", "luna", "sudoku", "palabra", "cuatro", "cucarachas", "canos", "frascos", "termica", "cartas", "timbres", "ovillos", "dosmil", "mosaico", "pelotazo", "barrilete", "tren", "gato", "mudanza", "goteras"];
 
 // La ficha tocada se agranda hasta ser el juego, donde el navegador lo permite.
 const go = fn => document.startViewTransition && !calm.matches ? document.startViewTransition(fn) : fn();
@@ -29,16 +29,13 @@ const go = fn => document.startViewTransition && !calm.matches ? document.startV
 function drawHome() {
   const won = GAMES.filter(isLit).length;
   $("progress").textContent = won === GAMES.length ? "Tenés todas las estrellas" : `${won} de ${GAMES.length} estrellas`;
-  $("games").replaceChildren(...GROUPS.map(([title, ids]) => {
-    const s = el("section"); el("h2", "", s, title); const grid = el("div", "list", s);
-    for (const id of ids) {
-      const g = GAMES.find(x => x.id === id), best = store.get("best:" + id, 0), b = el("button", "game" + (isLit(g) ? " won" : ""), grid); b.dataset.id = id; b.style.setProperty("--g", COLORS[id]);
-      b.innerHTML = `<span class="pane">${id === "reinos" ? CROWN : id === "terrenos" ? PLOT : id === "dosmil" ? NUMS : `<img src="img/${id}.webp" alt="">`}${isLit(g) ? STAR : ""}</span><b>${g.name}</b><small>${g.fixed ? (best >= g.goal ? `${best} de ${PER * 4}` : `Pasá ${g.goal === 1 ? "un nivel" : g.goal + " niveles"}`) : g.wins ? (best ? (best === 1 ? "1 ganada" : `${best} ganadas`) : "Ganá una partida") : g.levels ? (best >= g.goal ? `Nivel ${best + 1}` : `Pasá el nivel ${g.goal}`) : (best >= g.goal ? `Récord ${best}` : `Llegá a ${g.goal}`)}</small>`;
-      const pane = b.firstChild; b.onclick = () => { sound.tap(); pane.style.viewTransitionName = "room"; go(() => { pane.style.viewTransitionName = ""; g.fixed || g.modes ? pick(g) : play(g); }); };
-      if (fresh === id) { fresh = null; pop(pane.lastChild, .1, 350); }
-    }
-    return s;
-  }));
+  const grid = el("div", "list"); $("games").replaceChildren(grid);
+  for (const id of ORDER) {
+    const g = GAMES.find(x => x.id === id), best = store.get("best:" + id, 0), b = el("button", "game" + (isLit(g) ? " won" : ""), grid); b.dataset.id = id; b.style.setProperty("--g", COLORS[id]);
+    b.innerHTML = `<span class="pane">${id === "reinos" ? CROWN : id === "terrenos" ? PLOT : id === "dosmil" ? NUMS : `<img src="img/${id}.webp" alt="">`}${isLit(g) ? STAR : ""}</span><b>${g.name}</b><small>${g.fixed ? (best >= g.goal ? `${best} de ${PER * 4}` : `Pasá ${g.goal === 1 ? "un nivel" : g.goal + " niveles"}`) : g.wins ? (best ? (best === 1 ? "1 ganada" : `${best} ganadas`) : "Ganá una partida") : g.levels ? (best >= g.goal ? `Nivel ${best + 1}` : `Pasá el nivel ${g.goal}`) : (best >= g.goal ? `Récord ${best}` : `Llegá a ${g.goal}`)}</small>`;
+    const pane = b.firstChild; b.onclick = () => { sound.tap(); pane.style.viewTransitionName = "room"; go(() => { pane.style.viewTransitionName = ""; g.fixed || g.modes ? pick(g) : play(g); }); };
+    if (fresh === id) { fresh = null; pop(pane.lastChild, .1, 350); }
+  }
 }
 function clear() { run++; clearTimeout(endTimer); stop?.(); stop = null; $("stage").replaceChildren(); $("tools").replaceChildren(); $("lives").replaceChildren(); $("lives").hidden = true; if ($("end").open) $("end").close(); }
 function home() { const id = current?.id; clear(); current = null; document.body.classList.remove("in"); $("play").hidden = true; $("home").hidden = false; drawHome(); document.querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true }); }
